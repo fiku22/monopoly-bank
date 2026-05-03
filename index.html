@@ -1,0 +1,213 @@
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<div id="app"></div>
+let players = JSON.parse(localStorage.getItem("players")) || {};
+let activePlayer = null;
+
+// ---------------- SPEICHERN ----------------
+function save(){
+  localStorage.setItem("players", JSON.stringify(players));
+}
+
+// ---------------- SETUP ----------------
+function showSetup(){
+  document.getElementById("app").innerHTML = `
+    <h2>Spieler hinzufügen</h2>
+    <div id="reader"></div>
+    <button onclick="startGame()">▶ Spiel starten</button>
+  `;
+  startScanner(true);
+}
+
+// ---------------- SPIEL ----------------
+function showGame(){
+  document.getElementById("app").innerHTML = `
+    <button onclick="scanPlayer()">📷 Spieler scannen</button>
+    <button onclick="showAll()">📊 Kontostände</button>
+    <button onclick="endGame()">🛑 Spiel beenden</button>
+  `;
+}
+
+// ---------------- SCANNER FIX ----------------
+let html5QrCode = null;
+let scanning = false;
+
+function startScanner(setup){
+
+  if(html5QrCode){
+    html5QrCode.stop().then(() => {
+      initScanner(setup);
+    }).catch(() => {
+      initScanner(setup);
+    });
+  } else {
+    initScanner(setup);
+  }
+}
+
+function initScanner(setup){
+
+  document.getElementById("reader").innerHTML = "";
+
+  html5QrCode = new Html5Qrcode("reader");
+
+  Html5Qrcode.getCameras().then(devices => {
+
+    if (!devices || devices.length === 0){
+      alert("Keine Kamera gefunden!");
+      return;
+    }
+
+    scanning = true;
+
+    html5QrCode.start(
+      devices[0].id,
+      { fps: 10, qrbox: 250 },
+      (text) => {
+
+        if(!scanning) return;
+
+        scanning = false;
+
+        let id = text.trim();
+
+        if(setup){
+
+          if(!players[id]){
+            let name = prompt("Name eingeben:");
+            players[id] = {
+              name: name,
+              money: 1500
+            };
+
+            save();
+          }
+
+          alert("Spieler gespeichert!");
+
+        } else {
+
+          activePlayer = id;
+
+          if(!players[id]){
+            alert("Unbekannter Spieler!");
+            scanning = true;
+            return;
+          }
+
+          stopScanner();
+          showPlayer();
+        }
+
+        setTimeout(() => {
+          scanning = true;
+        }, 1500);
+
+      }
+    );
+
+  });
+}
+
+function stopScanner(){
+  if(html5QrCode){
+    html5QrCode.stop();
+    html5QrCode = null;
+  }
+}
+
+// ---------------- START SPIEL ----------------
+function startGame(){
+  stopScanner();
+  showGame();
+}
+
+// ---------------- SPIELER SCANNEN ----------------
+function scanPlayer(){
+  document.getElementById("app").innerHTML = `
+    <div id="reader"></div>
+  `;
+  startScanner(false);
+}
+
+// ---------------- SPIELER ANSICHT ----------------
+function showPlayer(){
+
+  let p = players[activePlayer];
+
+  document.getElementById("app").innerHTML = `
+    <h2>${p.name}</h2>
+    💰 ${p.money}€<br>
+    <button onclick="changeMoney()">💳 Geld ändern</button>
+    <button onclick="showGame()">⬅ Zurück</button>
+  `;
+}
+
+// ---------------- GELD ----------------
+function changeMoney(){
+
+  let amount = parseInt(prompt("+ oder - Betrag:"));
+  if(isNaN(amount)) return;
+
+  players[activePlayer].money += amount;
+  save();
+
+  checkEnd();
+  showPlayer();
+}
+
+// ---------------- ALLE SPIELER ----------------
+function showAll(){
+
+  let sorted = Object.values(players)
+    .sort((a,b)=>b.money - a.money);
+
+  let html = "<h2>Kontostände</h2>";
+
+  sorted.forEach(p=>{
+    html += `<div>${p.name}: ${p.money}€</div>`;
+  });
+
+  html += `<button onclick="showGame()">⬅ Zurück</button>`;
+
+  document.getElementById("app").innerHTML = html;
+}
+
+// ---------------- SPIEL ENDE AUTO ----------------
+function checkEnd(){
+
+  let sorted = Object.values(players)
+    .sort((a,b)=>b.money - a.money);
+
+  let loser = sorted.find(p => p.money <= 0);
+
+  if(loser){
+    alert("Spiel vorbei! Gewinner: " + sorted[0].name);
+  }
+}
+
+// ---------------- 🛑 MANUELL BEENDEN ----------------
+function endGame(){
+
+  let sorted = Object.values(players)
+    .sort((a,b)=>b.money - a.money);
+
+  if(sorted.length === 0){
+    alert("Keine Spieler vorhanden!");
+    return;
+  }
+
+  let winner = sorted[0];
+
+  let text = "🏆 Gewinner: " + winner.name + "\n\n";
+
+  sorted.forEach(p=>{
+    text += p.name + ": " + p.money + "€\n";
+  });
+
+  alert(text);
+}
+
+// ---------------- START ----------------
+showSetup();
+  
